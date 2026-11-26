@@ -6,95 +6,89 @@
   <meta http-equiv="refresh" content="{{ refresh_seconds }}">
   <title>{{ config.title }}</title>
   <style>
-    /* Legacy-safe for the reader's stock browser: no flexbox, grid, viewport units,
-       calc, media queries or object-fit. Monochrome and em-scaled. */
+    /* Target: Tolino Shine, Android 2.3 stock browser (WebKit 533): CSS 2.1 plus
+       border-radius and box-sizing. No flexbox, grid, calc, vw/vh, rem or custom
+       properties. Every row is a fixed-layout table, so boxes cannot overflow.
+      E-ink: high-contrast black on white, bold type, and strong item outlines. */
+    * { -webkit-box-sizing: border-box; box-sizing: border-box; }
     html, body { height: 100%; }
-    body { font-family: sans-serif; font-size: {{ config.font_size }}; color: #000; background: #fff; margin: 0; }
+    body { margin: 0; background: #fff; color: #000; font-family: sans-serif; font-weight: bold; line-height: 1.1;
+           font-size: {{ config.font_size | default('24px') }}; -webkit-text-size-adjust: 100%; }
 
-    /* The page is a table one screen tall: content and footer are pinned to their
-       natural height by the 1% trick, so the image row takes the leftover space. */
-    .wrap, .box { -webkit-box-sizing: border-box; box-sizing: border-box; }
-    .wrap { max-width: {{ config.max_width | default('40em') }}; margin: 0 auto; padding: 0.6em 0.5%; height: 100%; }
-    table.page { border-collapse: collapse; width: 100%; height: 100%; }
-    table.page td { vertical-align: top; padding: 0; }
-    table.page td.content { height: 1%; }
-    table.page td.foot { font-size: 0.6em; }
-    table.page td.foot div { border-top: 1px solid #000; margin: 0 0.5%; padding-top: 0.35em; }
-    table.page td.fill, table.page td.shot { height: 100%; }
-    table.page td.shot { padding: 0 0.5%; }
+    /* The page is one screen tall: content and footer take their natural height (the
+       1% trick), the image row (or filler) takes the rest. */
+    .wrap { max-width: {{ config.max_width | default('40em') }}; height: 100%; margin: 0 auto; padding: 0.2em 0.3em; }
+    table.page { width: 100%; height: 100%; border-collapse: separate; border-spacing: 0; }
+    table.page > tbody > tr > td { padding: 0; vertical-align: top; }
+    td.top { height: 1%; }
+    td.fill { height: 100%; }
+    td.foot { font-size: 0.65em; }
+    td.foot div { padding-top: 0.3em; }
 
-    /* Framed blocks share one border; every block shares the boxes' 0.5% outer
-       margin, so all rows have the same left and right edge. */
-    .hero, .box, .day, td.shot img { border: 1px solid #000; -webkit-border-radius: 3px; border-radius: 3px; }
-    .head, .hero, .day, .label, .more { margin-left: 0.5%; margin-right: 0.5%; }
+    /* Strong outlines keep groups distinct on low-contrast e-ink. */
+    .card, td.shot img { border: 2px solid #000; -webkit-border-radius: 0.3em; border-radius: 0.3em; }
+    td.box { border: 2px solid #000; -webkit-border-radius: 0.15em; border-radius: 0.15em; }
 
-    .head { border-bottom: 1px solid #000; padding-bottom: 0.35em; }
-    /* one size and line box for both, so the floated date sits on the title's centre */
-    .head .title, .head .date { font-size: 1.05em; line-height: 1.2em; }
-    .head .date { float: right; letter-spacing: 0.06em; }
+    .head { width: 100%; border-collapse: collapse; }
+    .head td { padding: 0 0 0.08em; }
+    .head td.date { text-align: center; font-size: 0.9em; }
+    .hero { margin-top: 0.3em; padding: 0.2em 0.3em; }
+    .hero table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+    .hero td { vertical-align: middle; font-size: 0.85em; }
+    .hero td.now { width: 34%; font-size: 1em; }
+    .hero td.range { width: 30%; text-align: center; font-weight: bold; }
+    .hero td.stat { width: 36%; text-align: right; font-size: 0.75em; white-space: nowrap; }
+    .hero .temp { font-size: 2em; font-weight: bold; line-height: 1.1; }
+    .hero .cond { font-size: 0.75em; text-transform: uppercase; letter-spacing: 0.1em; }
 
-    .label { font-size: 0.6em; text-transform: uppercase; letter-spacing: 0.14em; margin: 0.7em 0 0.2em; }
+    /* A row of equal boxes. The wrapper's negative margin cancels the outer
+       border-spacing, so boxes line up with the cards and calendar. */
+    .row { margin: 0 -0.2em; }
+    .row table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0.2em 0.12em; }
+    td.box { padding: 0.14em 0.15em; word-wrap: break-word; }
+    td.pad { padding: 0; }
+    .box .k { overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+              font-size: 0.7em; font-weight: bold; text-transform: uppercase; letter-spacing: 0.05em; }
+    .box .v { font-weight: bold; }
+    .box .s { font-size: 0.7em; }
+    .fday .pop, .fday .range { float: right; margin-left: 0.2em; }
+    .fday .k { font-size: 0.65em; }
+    .fday .c { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 0.65em; }
+    .room .k { text-transform: none; letter-spacing: 0; }
+    .room .v { font-size: 1em; }
+    .room .s { font-size: 0.75em; }
 
-    /* weather hero: temp over condition left, hi/lo centred, rh and pop right */
-    .hero { padding: 0.28em 0.55em; margin-top: 0.6em; }
-    .hero .now, .hero .range, .hero .stat { display: inline-block; vertical-align: middle; }
-    .hero .now { width: 32%; min-width: 7.5em; }
-    .hero .range { text-align: center; width: 26%; min-width: 7em; }
-    .hero .stat { text-align: right; width: 16%; min-width: 5em; }
-    .hero .temp { font-size: 1.85em; line-height: 1.05; }
-    .hero .cond { font-size: 0.68em; text-transform: uppercase; letter-spacing: 0.1em; }
+    .day { margin-bottom: 0.24em; overflow: hidden; border: 2px solid #000; -webkit-border-radius: 0.15em; border-radius: 0.15em; }
+    .day .bar { padding: 0.04em 0.3em; background: #fff; color: #000;
+          font-size: 0.65em; font-weight: bold; text-transform: uppercase; letter-spacing: 0.1em; }
+    .day .body { padding: 0.06em 0.3em; }
+    .day .all { font-size: 0.85em; }
+    table.ev { width: 100%; border-collapse: collapse; }
+    table.ev td { padding: 0; vertical-align: top; font-size: 0.75em; }
+    table.ev td.tm { width: 6.3em; font-weight: bold; white-space: nowrap; }
+    .more { margin: 0.2em 0; font-size: 0.7em; letter-spacing: 0.05em; }
 
-    /* Boxes get their width from the template, so a row always fills the measure;
-       min-width wraps them onto more rows without media queries. */
-    .box { display: inline-block; vertical-align: top; margin: 0 0.5% 0.3em 0.5%; padding: 0.2em 0.4em; }
-    .box.room { min-width: 8em; }
-    .box.fday { min-width: 5.8em; }
-    .box .k { font-size: 0.55em; text-transform: uppercase; letter-spacing: 0.08em; }
-    .box .c { font-size: 0.78em; overflow: hidden; } /* contains the right-floated pop */
-    .box .pop { float: right; font-size: 0.6em; }
-    .box .v { font-size: 0.95em; }
-    .box.fday .v { font-size: 0.82em; }
-    .box .sub { font-size: 0.6em; }
-
-    /* calendar: inverted day bar, all-day events chained inline, timed events as rows */
-    .day { margin: 0 0.5% 0.3em; overflow: hidden; }
-    .day .bar { background: #000; color: #fff; font-size: 0.5em; text-transform: uppercase; letter-spacing: 0.12em; padding: 0.08em 0.4em; }
-    .day .body { padding: 0.1em 0.4em; }
-    .day .all { font-size: 0.78em; }
-    table.ev { border-collapse: collapse; width: 100%; }
-    table.ev td { text-align: left; vertical-align: top; font-size: 0.78em; padding: 0.02em 0; }
-    table.ev td.tm { width: 2.8em; }
-    .more { font-size: 0.6em; letter-spacing: 0.06em; }
-
-    /* The image row takes all remaining height. The image is scaled to fit it whole:
-       insets plus auto margins centre it, max-width/max-height keep the aspect ratio, so
-       nothing is cropped whatever the uploaded shape. The border is on the image, so the
-       leftover space is margin rather than an empty box. */
-    td.shot .shot { position: relative; height: 100%; min-height: 4em; }
-    td.shot img { -webkit-box-sizing: border-box; box-sizing: border-box;
-                  position: absolute; left: 0; right: 0; top: 0; bottom: 0; margin: auto;
-                  max-width: 100%; max-height: 100%; }
+    /* The image is scaled to fit the leftover space whole: it is positioned against the
+       cell, not sized by a percentage height (unreliable inside table cells). */
+    td.shot { position: relative; height: 100%; border-top: 0.6em solid #fff; border-bottom: 0.6em solid #fff; }
+    td.shot img { position: absolute; top: 0; right: 0; bottom: 0; left: 0; margin: auto; max-width: 100%; max-height: 100%; }
   </style>
 </head>
 <body>
   {# HA weather condition enum -> human wording #}
-  {% set cond = {
+  {% set conditions = {
     'sunny': 'Sunny', 'clear-night': 'Clear night', 'partlycloudy': 'Partly cloudy',
     'cloudy': 'Cloudy', 'foggy': 'Foggy', 'rainy': 'Rainy', 'pouring': 'Heavy rain',
     'snowy': 'Snowy', 'snowy-rainy': 'Snow / rain', 'hail': 'Hail',
     'lightning': 'Stormy', 'windy': 'Windy', 'windy-variant': 'Windy', 'exceptional': 'Exceptional'
   } %}
-
-  {# ISO date -> "Fri 13 Nov"; dayfmt supplies the weekday #}
+  {# the same, short enough for one line in a forecast box #}
+  {% set short = {'partlycloudy': 'Partly', 'clear-night': 'Clear', 'pouring': 'Heavy', 'snowy-rainy': 'Sleet', 'exceptional': 'Extreme'} %}
   {% set months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] %}
+
+  {# ISO date -> "Fri 13 Nov" #}
   {% macro datefmt(d) -%}
     {{ (d | dayfmt)[:3] }} {{ d[8:] | int }} {{ months[d[5:7] | int - 1] }}
-  {%- endmacro %}
-
-  {# Width of a box in a row of at most per_max, margins included. Every row uses the
-     same unit width, so a partial row after a full one keeps it instead of stretching. #}
-  {% macro boxwidth(total, per_max) -%}
-    {{ (100 / [total, per_max] | min - 1) | round(3) }}%
   {%- endmacro %}
 
   {# Line cost of a day: 1 for the bar, 0.35 per all-day event, 1 per timed event,
@@ -107,6 +101,17 @@
     {{ lines.v }}
   {%- endmacro %}
 
+  {# Rows of at most `per` boxes. A short last row is padded with empty cells so every
+     box keeps the same width. The caller renders one box from each item. #}
+  {% macro grid(items, per, kind) -%}
+    {%- for line in items | batch(per) %}
+      <div class="row"><table><tr>
+        {%- for item in line %}<td class="box {{ kind }}">{{ caller(item) }}</td>{% endfor %}
+        {%- for _ in range(per - line | length) %}<td class="pad"></td>{% endfor -%}
+      </tr></table></div>
+    {%- endfor %}
+  {%- endmacro %}
+
   {# events are chronological, so consecutive ones share a day #}
   {% set days = namespace(list=[]) %}
   {% for event in events %}
@@ -117,98 +122,97 @@
 
   <div class="wrap">
     <table class="page">
-      <tr><td class="content">
+      <tr><td class="top">
 
-    <div class="head">
-      <span class="date">{{ now.strftime("%a %d %b %Y") }}</span>
-      <span class="title">{{ config.title }}</span>
-    </div>
+        <table class="head"><tr>
+          <td class="date">{{ now.strftime("%a %d %b %Y") }}</td>
+        </tr></table>
 
-    {% if forecast %}
-      {% set weather = states.get(config.weather) %}
-      {% set attrs = weather.attributes if weather else {} %}
-      {# integrations differ on the attribute name for the observed temperature #}
-      {% set current = attrs.get('current_temperature') or attrs.get('current_temp') or attrs.get('temperature') %}
-      {% set humidity = attrs.get('humidity') %}
-      {% set unit = attrs.get('temperature_unit') or '°' %}
-      {% set condition = weather.state if weather else forecast[0].condition %}
-      <div class="hero">
-        <div class="now">
-          <div class="temp">{{ current if current is not none else forecast[0].temperature }}{{ unit }}</div>
-          <div class="cond">{{ cond.get(condition, condition) }}</div>
-        </div>
-        <div class="range">{{ forecast[0].temperature }}{{ unit }} / {{ forecast[0].templow }}{{ unit }}</div>
-        {% if humidity is not none %}<div class="stat">{{ humidity }}% rh</div>{% endif %}
-        {% if forecast[0].precipitation_probability is not none %}<div class="stat">{{ forecast[0].precipitation_probability }}% pop</div>{% endif %}
-      </div>
+        {% if forecast %}
+          {% set weather = states.get(config.weather) %}
+          {% set attrs = weather.attributes if weather else {} %}
+          {# integrations differ on the attribute name for the observed temperature #}
+          {% set current = attrs.get('current_temperature') or attrs.get('current_temp') or attrs.get('temperature') %}
+          {% set humidity = attrs.get('humidity') %}
+          {% set unit = attrs.get('temperature_unit') or '°' %}
+          {% set condition = weather.state if weather else forecast[0].condition %}
+          {% set today = forecast[0] %}
+          <div class="card hero"><table><tr>
+            <td class="now">
+              <div class="temp">{{ current if current is not none else today.temperature }}{{ unit }}</div>
+              <div class="cond">{{ conditions.get(condition, condition) }}</div>
+            </td>
+            <td class="range">{{ today.temperature }}{{ unit }} / {{ today.templow }}{{ unit }}</td>
+            <td class="stat">
+              {% if humidity is not none %}<span>{{ humidity }}% RH</span>{% endif %}{% if today.precipitation_probability is not none %} <span>{{ today.precipitation_probability }}% POP</span>{% endif %}
+            </td>
+          </tr></table></div>
 
-      {% if forecast | length > 1 %}
-        <div class="label">Days</div>
-        {%- set later = forecast[1:] %}
-        {%- set per = config.forecast_per_line | default(6) %}
-        {%- for day in later %}<div class="box fday" style="width: {{ boxwidth(later | length, per) }}">
-          <div class="k">{{ day.datetime | dayfmt }}</div>
-          <div class="c">{% if day.precipitation_probability is not none %}<span class="pop">{{ day.precipitation_probability }}% pop</span>{% endif %}{{ cond.get(day.condition, day.condition) }}</div>
-          <div class="v">{{ day.temperature }}{{ unit }} / {{ day.templow }}{{ unit }}</div>
-        </div>{%- endfor %}
-      {% endif %}
-    {% endif %}
-
-    {% if events %}
-      <div class="label">Calendar</div>
-      {# whole days only within the line budget, so a busy day never truncates #}
-      {% set budget = config.calendar_lines | default(14) %}
-      {% set used = namespace(lines=0, hidden_days=0, hidden_events=0) %}
-      {% for day in days.list %}
-        {% set lines = cost(day.events) | float %}
-        {% if used.lines == 0 or used.lines + lines <= budget %}
-          {% set used.lines = used.lines + lines %}
-          <div class="day">
-            <div class="bar">{{ datefmt(day.date) }}</div>
-            <div class="body">
-              {% set allday = day.events | selectattr('start.date') | list %}
-              {% if allday %}<div class="all">{{ allday | map(attribute='summary') | join(' · ') }}</div>{% endif %}
-              {% set timed = day.events | rejectattr('start.date') | list %}
-              {% if timed %}
-                <table class="ev">
-                  {% for event in timed %}
-                    <tr><td class="tm">{{ event.start.dateTime[11:16] }}</td><td>{{ event.summary }}</td></tr>
-                  {% endfor %}
-                </table>
-              {% endif %}
-            </div>
-          </div>
-        {% else %}
-          {% set used.hidden_days = used.hidden_days + 1 %}
-          {% set used.hidden_events = used.hidden_events + day.events | length %}
+          {% if forecast | length > 1 %}
+            {% call(day) grid(forecast[1:], config.forecast_per_line | default(3), 'fday') %}
+              <div class="k">{% if day.precipitation_probability is not none %}<span class="pop">{{ day.precipitation_probability }}%</span>{% endif %}{{ (day.datetime | dayfmt)[:3] }} {{ day.datetime[8:10] | int }}.{{ day.datetime[5:7] }}</div>
+              <div class="c">{{ short.get(day.condition) or conditions.get(day.condition, day.condition) }}<span class="range">{{ day.temperature }}{{ unit }}/{{ day.templow }}{{ unit }}</span></div>
+            {% endcall %}
+          {% endif %}
         {% endif %}
-      {% endfor %}
-      {% if used.hidden_days %}<p class="more">+ {{ used.hidden_days }} day{{ 's' if used.hidden_days != 1 }} · {{ used.hidden_events }} event{{ 's' if used.hidden_events != 1 }}</p>{% endif %}
-    {% endif %}
 
-    {% if config.sensors %}
-      <div class="label">Indoor</div>
-      {%- set rooms = [] %}
-      {%- for sensor in config.sensors %}
-        {%- set temp = states.get(sensor.temperature) %}
-        {%- set hum = states.get(sensor.humidity) %}
-        {%- if temp or hum %}{%- set _ = rooms.append({'sensor': sensor, 'temp': temp, 'hum': hum}) %}{% endif %}
-      {%- endfor %}
-      {%- set per = config.sensors_per_line | default(4) %}
-      {%- for room in rooms %}<div class="box room" style="width: {{ boxwidth(rooms | length, per) }}">
-        <div class="k">{{ room.sensor.name }}</div>
-        <div class="v">{% if room.temp %}{{ room.temp.state }}{{ room.temp.attributes.get('unit_of_measurement') or '°C' }}{% endif %}{% if room.hum %} <span class="sub">{{ room.hum.state }}{{ room.hum.attributes.get('unit_of_measurement') or '%' }} rh</span>{% endif %}</div>
-      </div>{%- endfor %}
-    {% endif %}
+        {% set budget = config.calendar_lines | default(7) %}
+        {% set used = namespace(lines=0, hidden_days=0, hidden_events=0) %}
+        {% if events %}
+          {# whole days only within the line budget, so a busy day never truncates #}
+          {% for day in days.list %}
+            {% set lines = cost(day.events) | float %}
+            {% if used.lines == 0 or used.lines + lines <= budget %}
+              {% set used.lines = used.lines + lines %}
+              <div class="card day{{ ' first' if loop.first }}">
+                <div class="bar">{{ datefmt(day.date) }}</div>
+                <div class="body">
+                  {% set allday = day.events | selectattr('start.date') | list %}
+                  {% if allday %}<div class="all">{{ allday | map(attribute='summary') | join(' · ') }}</div>{% endif %}
+                  {% set timed = day.events | rejectattr('start.date') | list %}
+                  {% if timed %}
+                    <table class="ev">
+                      {% for event in timed %}
+                        <tr><td class="tm">{{ event.start.dateTime[11:16] }}{% if event.end and event.end.dateTime %}-{{ event.end.dateTime[11:16] }}{% endif %}</td><td>{{ event.summary }}</td></tr>
+                      {% endfor %}
+                    </table>
+                  {% endif %}
+                </div>
+              </div>
+            {% else %}
+              {% set used.hidden_days = used.hidden_days + 1 %}
+              {% set used.hidden_events = used.hidden_events + day.events | length %}
+            {% endif %}
+          {% endfor %}
+          {% if used.hidden_days %}<div class="more">+ {{ used.hidden_days }} day{{ 's' if used.hidden_days != 1 }} · {{ used.hidden_events }} event{{ 's' if used.hidden_events != 1 }}</div>{% endif %}
+        {% endif %}
+
+        {% set rooms = [] %}
+        {% for sensor in config.sensors %}
+          {% set temp = states.get(sensor.temperature) %}
+          {% set hum = states.get(sensor.humidity) %}
+          {% if temp or hum %}{% set _ = rooms.append({'name': sensor.name, 'temp': temp, 'hum': hum}) %}{% endif %}
+        {% endfor %}
+        {% set forecast_per = config.forecast_per_line | default(3) %}
+        {% set sensors_per = config.sensors_per_line | default(3) %}
+        {% set forecast_rows = ((forecast | length - 1 + forecast_per - 1) // forecast_per) if forecast | length > 1 else 0 %}
+        {% set sensor_rows = ((rooms | length + sensors_per - 1) // sensors_per) if rooms else 0 %}
+        {% set image_load = used.lines + (1 if used.hidden_days else 0) + (3 if forecast else 0) + 2 * forecast_rows + 2 * sensor_rows %}
+        {% set show_image = image_available and image_load <= 15 %}
+        {% if rooms %}
+          {% call(room) grid(rooms, config.sensors_per_line | default(3), 'room') %}
+            <div class="k">{{ room.name }}</div>
+            <div class="v">{% if room.temp %}{{ room.temp.state }}{{ room.temp.attributes.get('unit_of_measurement') or '°C' }}{% else %}&nbsp;{% endif %}{% if room.hum %} <span class="s">{{ room.hum.state }}{{ room.hum.attributes.get('unit_of_measurement') or '%' }}</span>{% endif %}</div>
+          {% endcall %}
+        {% endif %}
 
       </td></tr>
 
-      {# Uploaded via /upload and served same-origin at /image. image_available is false
-         when nothing has been uploaded yet: the filler row then takes the leftover height,
-         so the footer stays at the bottom instead of floating mid-page. #}
-      {% if image_available %}
-        <tr><td class="shot"><div class="shot"><img src="/image" alt="{{ config.title }}"></div></td></tr>
-      {% else %}
+      {# Uploaded via /upload, served same-origin at /image. Without an image the filler
+         row takes the leftover space, so the footer stays at the bottom. #}
+      {% if show_image %}
+        <tr><td class="shot"><img src="/image" alt=""></td></tr>
+      {% elif not image_available %}
         <tr><td class="fill"></td></tr>
       {% endif %}
 

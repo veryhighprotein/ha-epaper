@@ -31,7 +31,6 @@ async def image(request):
 
 
 async def upload(request):
-    """Replace the dashboard image with the uploaded one, or delete it on clear."""
     form = await request.post()
     new = form.get("image")
     if "clear" in form:
@@ -101,6 +100,15 @@ async def page(request):
     return web.Response(text=html, content_type="text/html")
 
 
+def make_templates() -> Environment:
+    env = Environment(
+        loader=FileSystemLoader(Path(__file__).parent),
+        autoescape=select_autoescape(["html"]),
+    )
+    env.filters["dayfmt"] = lambda v: datetime.fromisoformat(v).strftime("%a %d.%m")
+    return env
+
+
 def main() -> None:
     if not all((HA_URL, HA_TOKEN, PORT)):
         raise SystemExit("HA_URL, HA_TOKEN and PORT must be set")
@@ -111,11 +119,7 @@ def main() -> None:
 
     app = web.Application()
     app["config"] = json.loads(sys.stdin.read() if args.config == "-" else Path(args.config).read_text())
-    app["templates"] = Environment(
-        loader=FileSystemLoader(Path(__file__).parent),
-        autoescape=select_autoescape(["html"]),
-    )
-    app["templates"].filters["dayfmt"] = lambda v: datetime.fromisoformat(v).strftime("%a %d.%m")
+    app["templates"] = make_templates()
     app.cleanup_ctx.append(client_context)
     app.router.add_get("/", page)
     app.router.add_get("/image", image)
